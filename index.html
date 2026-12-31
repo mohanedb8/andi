@@ -76,7 +76,7 @@ svg{display:block}
 .em{font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:20px;line-height:1;display:inline-block}
 img.thumb{width:100%;height:100%;object-fit:cover;display:block}
 
-#app{max-width:480px;margin:0 auto;padding:0 16px 150px;min-height:100vh}
+#app{max-width:480px;margin:0 auto;padding:0 16px 188px;min-height:100vh}
 .view{animation:viewIn var(--med) var(--ease) both}
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
@@ -212,7 +212,9 @@ nav a .dot{position:absolute;top:11px;inset-inline-end:calc(50% - 17px);min-widt
 .phead .spacer{flex:1}
 
 /* شرائح الترتيب */
-.segs,.cubar,.catbar{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;margin-top:12px;-webkit-mask-image:linear-gradient(to left,transparent 0,#000 14px);mask-image:linear-gradient(to left,transparent 0,#000 14px)}
+.segs,.catbar{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0;margin-top:12px}
+.cubar{display:flex;flex-wrap:nowrap;gap:7px;padding:2px 0;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,transparent 0,#000 46px);mask-image:linear-gradient(to left,transparent 0,#000 46px)}
+.cubar::-webkit-scrollbar{display:none}
 .segs::-webkit-scrollbar,.cubar::-webkit-scrollbar,.catbar::-webkit-scrollbar{display:none}
 .segs button,.catbar button{padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;transition:background var(--fast),border-color var(--fast),color var(--fast),transform var(--fast) var(--ease)}
 .segs button:active,.catbar button:active{transform:scale(.96)}
@@ -270,7 +272,7 @@ nav a .dot{position:absolute;top:11px;inset-inline-end:calc(50% - 17px);min-widt
 .hrow3{display:flex;align-items:center;gap:15px;position:relative;z-index:1}
 .htxt{min-width:0;flex:1}
 .hero h1{font-size:24px;font-weight:800;letter-spacing:-.4px;line-height:1.3}
-.hero .meta{margin-top:9px;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,transparent 0,#000 12px);mask-image:linear-gradient(to left,transparent 0,#000 12px);padding-bottom:2px}
+.hero .meta{margin-top:9px;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,transparent 0,#000 12px);mask-image:linear-gradient(to left,transparent 0,#000 22px);padding-bottom:2px;padding-left:18px}
 .hero .meta span{background:rgba(255,255,255,.78);padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--blue-ink);white-space:nowrap}
 .hero .meta .ic{color:var(--blue-deep)}
 .hicon{width:74px;height:74px;border-radius:22px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.9);color:var(--blue-ink);box-shadow:0 8px 22px -12px rgba(44,84,115,.45);overflow:hidden;animation:heroIn 500ms var(--ease) both}
