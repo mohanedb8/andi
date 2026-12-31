@@ -1,4 +1,4 @@
-const CACHE = 'andi-v1';
+const CACHE = 'andi-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,20 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const res = await fetch(req);
+        const cache = await caches.open(CACHE);
+        if (res && res.ok) cache.put('./index.html', res.clone());
+        return res;
+      } catch (err) {
+        const cache = await caches.open(CACHE);
+        return (await cache.match('./index.html')) || (await cache.match(req, { ignoreSearch: true }));
+      }
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: true });
