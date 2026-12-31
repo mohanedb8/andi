@@ -1,4 +1,4 @@
-const CACHE = 'andi-v3';
+const CACHE = 'andi-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './img/pack.jpg'];
 
 self.addEventListener('install', e => {
