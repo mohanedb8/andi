@@ -1,0 +1,166 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the Android command line tools
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/android-sdk/cmdline-tools"
+          cd /tmp
+          curl -sSLo cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q cmdline.zip -d "$HOME/android-sdk/cmdline-tools"
+          mv "$HOME/android-sdk/cmdline-tools/cmdline-tools" "$HOME/android-sdk/cmdline-tools/latest"
+          cp -r "$HOME/android-sdk/cmdline-tools/latest" "$HOME/android-sdk/tools"
+          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --version
+
+      - name: Accept the licences and install what Bubblewrap needs
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+
+      - name: Install Bubblewrap
+        run: npm install --no-audit --no-fund --silent -g @bubblewrap/cli@1.28.1
+
+      - name: Point Bubblewrap at the SDK and write the TWA manifest
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDI_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.bubblewrap"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$HOME/android-sdk" > "$HOME/.bubblewrap/config.json"
+          mkdir -p twa
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > twa/android.keystore
+          cat > twa/twa-manifest.json <<MANIFEST
+          {
+            "packageId": "com.mohanedb8.andi",
+            "host": "mohanedb8.github.io",
+            "name": "عندي",
+            "launcherName": "عندي",
+            "display": "standalone",
+            "themeColor": "#F5F7F9",
+            "themeColorDark": "#F5F7F9",
+            "navigationColor": "#F5F7F9",
+            "navigationColorDark": "#F5F7F9",
+            "navigationDividerColor": "#F5F7F9",
+            "navigationDividerColorDark": "#F5F7F9",
+            "backgroundColor": "#F5F7F9",
+            "enableNotifications": false,
+            "startUrl": "/andi/",
+            "iconUrl": "https://mohanedb8.github.io/andi/icon-512.png",
+            "maskableIconUrl": "https://mohanedb8.github.io/andi/icon-maskable-512.png",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "$GITHUB_WORKSPACE/twa/android.keystore",
+              "alias": "andi"
+            },
+            "appVersionName": "1.0.0",
+            "appVersionCode": 1,
+            "shortcuts": [],
+            "generatorApp": "bubblewrap-cli",
+            "webManifestUrl": "https://mohanedb8.github.io/andi/manifest.webmanifest",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": { "enabled": false },
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "fullScopeUrl": "https://mohanedb8.github.io/andi/",
+            "minSdkVersion": 24,
+            "orientation": "portrait",
+            "fingerprints": [],
+            "additionalTrustedOrigins": [],
+            "retainedBundles": [],
+            "appVersion": "1.0.0"
+          }
+          MANIFEST
+          node -e "const m=require('./twa/twa-manifest.json'); console.log('manifest ok', m.packageId, m.appVersionName, m.signingKey.path)"
+
+      - name: Generate the Android project
+        run: |
+          set -euo pipefail
+          cd twa
+          npm install --no-save --no-audit --no-fund --silent @bubblewrap/core@1.28.1
+          cat > generate.js <<'GEN'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const { TwaManifest, TwaGenerator, ConsoleLog } = require('@bubblewrap/core');
+          (async () => {
+            const manifestPath = './twa-manifest.json';
+            const twaManifest = await TwaManifest.fromFile(manifestPath);
+            await twaManifest.saveToFile(manifestPath);
+            const generator = new TwaGenerator();
+            await generator.createTwaProject('.', twaManifest, new ConsoleLog('gen'), () => {});
+            const sum = crypto.createHash('sha1').update(fs.readFileSync(manifestPath)).digest('hex');
+            fs.writeFileSync('manifest-checksum.txt', sum);
+            console.log('project generated, checksum ' + sum);
+          })().catch((e) => { console.error(e); process.exit(1); });
+          GEN
+          node generate.js
+          printf 'sdk.dir=%s\n' "$HOME/android-sdk" > local.properties
+          ls -l twa-manifest.json manifest-checksum.txt local.properties
+
+      - name: Build and sign
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDI_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDI_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd twa
+          set +e
+          timeout 1200 bubblewrap build --skipPwaValidation < /dev/null > build.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "=== BUILD FAILED (rc=$rc) ==="
+            grep -A 25 -m1 "What went wrong" build.log || true
+            echo "=== last 40 lines ==="
+            tail -40 build.log
+            exit "$rc"
+          fi
+          tail -20 build.log
+          ls -l app-release-signed.apk app-release-bundle.aab
+
+      - name: Publish the APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: عندي 1.0.0
+          body: |
+            تطبيق أندرويد لعندي.
+            Package: com.mohanedb8.andi
+            Version: 1.0.0 (version code 1)
+            Install: open the APK on the phone and allow installs from this source when Android asks.
+          files: |
+            twa/app-release-signed.apk
+            twa/app-release-bundle.aab
